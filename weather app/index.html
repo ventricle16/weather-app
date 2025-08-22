@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeatherNow - Live Weather Info</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.10/css/weather-icons.min.css" integrity="sha512-i0u7nrlpbdd1mB3JExTWEduKZ88z8o0SxUsNDVCYf4lLM6T5Um9x3NVQ8xdLBepd+ivSMEv05v1OIGyE9N9fvw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Roboto', sans-serif;
+    }
+    body {
+      background: linear-gradient(to right top, #051937, #004d7a, #008793, #00bf72, #a8eb12);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      animation: backgroundShift 20s ease infinite;
+    }
+
+    @keyframes backgroundShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .weather-app {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 30px;
+      max-width: 500px;
+      width: 100%;
+      box-shadow: 0 8px 32px 0 rgba( 31, 38, 135, 0.37 );
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .weather-app h1 {
+      text-align: center;
+      margin-bottom: 25px;
+      font-size: 2rem;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+    }
+
+    .search-box button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      background-color: #ff9800;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    .search-box button:hover {
+      background-color: #e68900;
+    }
+
+    .weather-details {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .weather-details p {
+      margin: 10px 0;
+      font-size: 1.1rem;
+    }
+
+    .time {
+      margin-top: 15px;
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+
+    .icon {
+      font-size: 60px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="weather-app">
+    <h1>🌤️ WeatherNow</h1>
+    <div class="search-box">
+      <input type="text" id="locationInput" placeholder="Enter city or location">
+      <button onclick="getWeather()">Search</button>
+    </div>
+    <div class="weather-details" id="weatherDetails"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const iconMap = {
+      "Sunny": "wi-day-sunny",
+      "Clear": "wi-night-clear",
+      "Partly cloudy": "wi-day-cloudy",
+      "Cloudy": "wi-cloudy",
+      "Overcast": "wi-cloudy",
+      "Mist": "wi-fog",
+      "Patchy rain possible": "wi-day-showers",
+      "Light rain": "wi-rain",
+      "Moderate rain": "wi-rain",
+      "Heavy rain": "wi-rain-wind",
+      "Thunderstorm": "wi-thunderstorm",
+      "Snow": "wi-snow",
+      "Fog": "wi-fog"
+    };
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.style.display = "block";
+      setTimeout(() => {
+        toast.style.display = "none";
+      }, 3000);
+    }
+
+    async function getWeather() {
+      const location = document.getElementById("locationInput").value;
+      if (!location) {
+        showToast("Please enter a location");
+        return;
+      }
+
+      const apiKey = "5c7119121d034b23ba2175322250508";
+      const url = `http://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${location}&aqi=yes`;
+
+      try {
+        showToast("Loading weather...");
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Location not found!");
+        const data = await res.json();
+
+        const condition = data.current.condition.text;
+        const iconClass = iconMap[condition] || "wi-na";
+
+        const html = `
+          <i class="wi ${iconClass} icon"></i>
+          <p><strong>Location:</strong> ${data.location.name}, ${data.location.country}</p>
+          <p><strong>Temperature:</strong> ${data.current.temp_c}°C / ${data.current.temp_f}°F</p>
+          <p><strong>Feels Like:</strong> ${data.current.feelslike_c}°C</p>
+          <p><strong>Condition:</strong> ${condition}</p>
+          <p><strong>Humidity:</strong> ${data.current.humidity}%</p>
+          <p><strong>Wind:</strong> ${data.current.wind_kph} kph</p>
+          <p><strong>Pressure:</strong> ${data.current.pressure_mb} mb</p>
+          <p><strong>Visibility:</strong> ${data.current.vis_km} km</p>
+          <p><strong>UV Index:</strong> ${data.current.uv}</p>
+          <p><strong>Air Quality (PM2.5):</strong> ${data.current.air_quality.pm2_5.toFixed(1)}</p>
+          <p class="time">Local Time: ${data.location.localtime}</p>
+        `;
+
+        document.getElementById("weatherDetails").innerHTML = html;
+        showToast("Weather data loaded ✅");
+
+      } catch (err) {
+        document.getElementById("weatherDetails").innerHTML = `<p style="color: #ffdddd;">❌ ${err.message}</p>`;
+        showToast("Failed to load weather ❌");
+      }
+    }
+  </script>
+</body>
+</html>

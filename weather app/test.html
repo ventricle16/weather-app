@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Weather Bloom</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* === Variables for dark/light mode === */
+    :root {
+      --bg-color: #1e1e2f;
+      --card-color: rgba(255, 255, 255, 0.05);
+      --text-color: #f0f0f0;
+      --accent-color: #4f46e5;
+      --accent-color-alt: #10b981;
+      --input-bg: #2a2a3b;
+      --btn-bg: #4f46e5;
+      --btn-hover: #3c3bb3;
+    }
+    body.light {
+      --bg-color: #f4f4f4;
+      --card-color: rgba(255, 255, 255, 0.9);
+      --text-color: #1e1e2f;
+      --accent-color: #6366f1;
+      --accent-color-alt: #059669;
+      --input-bg: #eee;
+      --btn-bg: #6366f1;
+      --btn-hover: #4f46e5;
+    }
+
+    /* === Reset and base styles === */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Poppins', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: background 0.5s, color 0.5s;
+    }
+    .weather-app {
+      background: var(--card-color);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 40px 30px;
+      max-width: 700px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2.6rem;
+      margin-bottom: 25px;
+      user-select: none;
+    }
+
+    /* === Controls: toggle, geoloc, search === */
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .controls button, input[type="text"] {
+      flex: 1;
+      padding: 12px 16px;
+      font-size: 1rem;
+      border-radius: 12px;
+      border: none;
+      outline: none;
+      transition: background 0.3s;
+    }
+    input[type="text"] {
+      background: var(--input-bg);
+      color: var(--text-color);
+      min-width: 220px;
+    }
+    button {
+      background: var(--btn-bg);
+      color: white;
+      cursor: pointer;
+      user-select: none;
+    }
+    button:hover {
+      background: var(--btn-hover);
+    }
+    .controls button:disabled {
+      background: #888;
+      cursor: not-allowed;
+    }
+
+    /* === Weather main details === */
+    #locationHeader {
+      text-align: center;
+      font-weight: 600;
+      font-size: 1.6rem;
+      margin-bottom: 15px;
+      user-select: none;
+    }
+
+    #weatherMain {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .animation-icon {
+      width: 80px;
+      height: 80px;
+      flex-shrink: 0;
+    }
+    .weather-info {
+      font-size: 1.1rem;
+      min-width: 180px;
+    }
+    .weather-info p {
+      margin: 6px 0;
+    }
+    .temp-large {
+      font-size: 2.4rem;
+      font-weight: 600;
+      margin: 0;
+      user-select: none;
+    }
+    .condition-text {
+      font-size: 1.2rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+      user-select: none;
+    }
+
+    /* === Hourly forecast container === */
+    #hourlyForecast {
+      display: flex;
+      overflow-x: auto;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 25px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-color) transparent;
+    }
+    #hourlyForecast::-webkit-scrollbar {
+      height: 8px;
+    }
+    #hourlyForecast::-webkit-scrollbar-thumb {
+      background-color: var(--accent-color);
+      border-radius: 4px;
+    }
+    .hour-card {
+      background: var(--card-color);
+      border-radius: 12px;
+      min-width: 90px;
+      text-align: center;
+      padding: 10px 6px;
+      user-select: none;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(0,0,0,0.15);
+      transition: background 0.3s;
+    }
+    .hour-card p {
+      margin: 6px 0;
+      font-size: 0.9rem;
+    }
+    .hourly-temp {
+      font-weight: 600;
+      font-size: 1.2rem;
+    }
+
+    /* === 7-day chart container === */
+    #chartContainer {
+      margin-bottom: 25px;
+    }
+
+    /* === Alerts === */
+    #alerts {
+      background: var(--card-color);
+      padding: 16px;
+      border-radius: 14px;
+      user-select: none;
+      font-size: 0.95rem;
+      color: var(--accent-color-alt);
+      box-shadow: 0 0 12px var(--accent-color-alt);
+      min-height: 45px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* === Toast === */
+    #toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      display: none;
+      z-index: 9999;
+      user-select: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* === Animations for weather conditions === */
+
+    /* Sun animation */
+    .sun {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+      background: #FFD93B;
+      border-radius: 50%;
+      box-shadow: 0 0 15px #ffd93b88;
+      animation: rotateSun 10s linear infinite;
+    }
+    .sun::before {
+      content: "";
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      width: 6px;
+      height: 22px;
+      background: #FFD93B;
+      border-radius: 3px;
+      transform: translateX(-50%);
+      box-shadow:
+        20px 10px #FFD93B,
+        -20px 10px #FFD93B,
+        0 32px #FFD93B,
+        15px 32px #FFD93B,
+        -15px 32px #FFD93B;
+    }
+    @keyframes rotateSun {
+      0% { transform: rotate(0deg);}
+      100% { transform: rotate(360deg);}
+    }
+
+    /* Cloud animation */
+    .cloud {
+      position: relative;
+      width: 80px;
+      height: 50px;
+      background: #bbb;
+      border-radius: 40px;
+      margin: 0 auto;
+      animation: floatCloud 4s ease-in-out infinite;
+    }
+    .cloud::before,
+    .cloud::after {
+      content: '';
+      position: absolute;
+      background: #bbb;
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      top: -18px;
+    }
+    .cloud::before {
+      left: 15px;
+    }
+    .cloud::after {
+      right: 15px;
+      top: -12px;
+      width: 48px;
+      height: 48px;
+    }
+    @keyframes floatCloud {
+      0%, 100% { transform: translateY(0);}
+      50% { transform: translateY(-7px);}
+    }
+
+    /* Rain animation */
+    .rain {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+    }
+    .drop {
+      position: absolute;
+      bottom: 0;
+      width: 6px;
+      height: 25px;
+      background: #55aaff;
+      border-radius: 3px;
+      animation: rainDrop 1.2s linear infinite;
+      opacity: 0.8;
+    }
+    .drop:nth-child(1) { left: 15px; animation-delay: 0s;}
+    .drop:nth-child(2) { left: 32px; animation-delay: 0.3s;}
+    .drop:nth-child(3) { left: 50px; animation-delay: 0.6s;}
+    .drop:nth-child(4) { left: 68px; animation-delay: 0.9s;}
+    @keyframes rainDrop {
+      0% { transform: translateY(0); opacity: 0.8;}
+      100% { transform: translateY(25px); opacity: 0;}
+    }
+
+    /* Thunderstorm animation */
+    .thunderstorm {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+      background: #444;
+      border-radius: 40px;
+      box-shadow: 0 0 10px 2px #ffec43;
+    }
+    .lightning {
+      position: absolute;
+      top: 25px;
+      left: 32px;
+      width: 16px;
+      height: 40px;
+      background: yellow;
+      clip-path: polygon(40% 0%, 60% 0%, 40% 40%, 70% 40%, 30% 100%, 50% 60%, 20% 60%);
+      animation: flicker 1.5s infinite alternate;
+    }
+    @keyframes flicker {
+      0% { opacity: 1; }
+      100% { opacity: 0.5; }
+    }
+
+    /* Snow animation */
+    .snow {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto;
+    }
+    .snowflake {
+      position: absolute;
+      top: 0;
+      width: 10px;
+      height: 10px;
+      background: #fff;
+      border-radius: 50%;
+      opacity: 0.8;
+      animation: fallSnow 3s linear infinite;
+    }
+    .snowflake:nth-child(1) { left: 10px; animation-delay: 0s;}
+    .snowflake:nth-child(2) { left: 30px; animation-delay: 1s;}
+    .snowflake:nth-child(3) { left: 50px; animation-delay: 2s;}
+    .snowflake:nth-child(4) { left: 70px; animation-delay: 1.5s;}
+    @keyframes fallSnow {
+      0% { top: 0; opacity: 0.8;}
+      100% { top: 40px; opacity: 0;}
+    }
+
+    /* Fog animation */
+    .fog {
+      position: relative;
+      width: 80px;
+      height: 20px;
+      background: #ccc;
+      border-radius: 12px;
+      margin: 30px auto 12px;
+      animation: driftFog 5s ease-in-out infinite;
+      opacity: 0.6;
+    }
+    @keyframes driftFog {
+      0%, 100% { transform: translateX(0);}
+      50% { transform: translateX(12px);}
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--accent-color);
+      border-radius: 6px;
+    }
+
+    /* Autocomplete list */
+    #autocomplete-list {
+      position: absolute;
+      background: var(--card-color);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      max-height: 180px;
+      overflow-y: auto;
+      width: calc(100% - 26px);
+      z-index: 999;
+      user-select: none;
+    }
+    #autocomplete-list div {
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #autocomplete-list div:hover {
+      background: var(--accent-color);
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="weather-app">
+    <h1>Weather Bloom</h1>
+
+    <div class="controls" style="position: relative;">
+      <input type="text" id="locationInput" placeholder="Search location..." autocomplete="off" />
+      <button onclick="getWeather()">Search</button>
+      <button onclick="getWeatherByLocation()">📍 Current Location</button>
+      <button onclick="toggleTheme()">🌓 Toggle Dark/Light</button>
+
+      <div id="autocomplete-list"></div>
+    </div>
+
+    <div id="locationHeader"></div>
+    <div id="weatherMain"></div>
+
+    <div id="hourlyForecast"></div>
+
+    <div id="chartContainer">
+      <canvas id="forecastChart" width="700" height="280"></canvas>
+    </div>
+
+    <div id="alerts"></div>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+  // Bangladesh locations list for autocomplete (partial example, add more as needed)
+  const bangladeshLocations = [
+    "Dhaka", "Chittagong", "Khulna", "Rajshahi", "Sylhet",
+    "Barisal", "Rangpur", "Comilla", "Gazipur", "Narayanganj",
+    "Mymensingh", "Tangail", "Jessore", "Cox's Bazar", "Feni",
+    "Noakhali", "Pabna", "Dinajpur", "Bogra", "Jamalpur"
+  ];
+
+  const toast = document.getElementById('toast');
+  let forecastChart = null;
+  let currentTheme = 'dark';
+
+  // Show toast message
+  function showToast(message) {
+    toast.textContent = message;
+    toast.style.display = 'block';
+    setTimeout(() => toast.style.display = 'none', 3000);
+  }
+
+  // Toggle dark/light theme
+  function toggleTheme() {
+    document.body.classList.toggle('light');
+    currentTheme = document.body.classList.contains('light') ? 'light' : 'dark';
+    if (forecastChart) updateChartColors();
+  }
+
+  // Get weather by user input
+  function getWeather() {
+    const location = document.getElementById('locationInput').value.trim();
+    if (!location) {
+      showToast('Please enter a location!');
+      return;
+    }
+    fetchWeather(location);
+    closeAllLists();
+  }
+
+  // Get weather by geolocation
+  function getWeatherByLocation() {
+    if (!navigator.geolocation) {
+      showToast('Geolocation is not supported!');
+      return;
+    }
+    showToast('Fetching your location...');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const {latitude, longitude} = pos.coords;
+        fetchWeather(`${latitude},${longitude}`);
+      },
+      () => showToast('Failed to get your location')
+    );
+    closeAllLists();
+  }
+
+  // Fetch weather data from API
+  async function fetchWeather(query) {
+    const apiKey = '5c7119121d034b23ba2175322250508';
+    const currentUrl = `https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${query}&aqi=yes`;
+    const forecastUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${query}&days=7&aqi=yes&alerts=yes`;
+
+    try {
+      showToast('Loading weather data...');
+      const [currentRes, forecastRes] = await Promise.all([
+        fetch(currentUrl),
+        fetch(forecastUrl)
+      ]);
+      if (!currentRes.ok || !forecastRes.ok) throw new Error('Location not found');
+
+      const currentData = await currentRes.json();
+      const forecastData = await forecastRes.json();
+
+      displayWeather(currentData, forecastData);
+      displayHourly(forecastData);
+      drawChart(forecastData);
+      displayAlerts(forecastData.alerts);
+
+    } catch (err) {
+      document.getElementById('locationHeader').textContent = '';
+      document.getElementById('weatherMain').innerHTML = `<p style="color: #ff6666; text-align:center;">❌ ${err.message}</p>`;
+      document.getElementById('hourlyForecast').innerHTML = '';
+      document.getElementById('chartContainer').style.display = 'none';
+      document.getElementById('alerts').innerHTML = '';
+      showToast('Failed to load weather ❌');
+    }
+  }
+
+  // Display main weather details with animation
+  function displayWeather(currentData, forecastData) {
+    const loc = currentData.location;
+    const cur = currentData.current;
+
+    // Header location
+    document.getElementById('locationHeader').textContent = `${loc.name}, ${loc.region || loc.country} — Local Time: ${loc.localtime}`;
+
+    // Animation div
+    const animationHTML = getAnimationForCondition(cur.condition.text, cur.temp_c);
+
+    const html = `
+      <div class="animation-icon">${animationHTML}</div>
+      <div class="weather-info">
+        <p class="temp-large">${cur.temp_c.toFixed(1)}°C</p>
+        <p class="condition-text">${cur.condition.text}</p>
+        <p>Feels like: ${cur.feelslike_c.toFixed(1)}°C</p>
+        <p>Humidity: ${cur.humidity}%</p>
+        <p>Wind: ${cur.wind_kph.toFixed(1)} kph</p>
+        <p>Pressure: ${cur.pressure_mb.toFixed(1)} mb</p>
+        <p>Visibility: ${cur.vis_km.toFixed(1)} km</p>
+        <p>UV Index: ${cur.uv.toFixed(1)}</p>
+        <p>Air Quality (PM2.5): ${cur.air_quality.pm2_5 ? cur.air_quality.pm2_5.toFixed(1) : 'N/A'}</p>
+      </div>
+    `;
+
+    document.getElementById('weatherMain').innerHTML = html;
+    document.getElementById('chartContainer').style.display = 'block';
+  }
+
+  // Display hourly forecast with animations
+  function displayHourly(forecastData) {
+    const hours = forecastData.forecast.forecastday[0].hour; // Today hours
+    const container = document.getElementById('hourlyForecast');
+    container.innerHTML = '';
+
+    hours.forEach(hour => {
+      const time = new Date(hour.time);
+      const hr = time.getHours();
+      const ampm = hr >= 12 ? 'PM' : 'AM';
+      const hourFormatted = ((hr + 11) % 12 + 1) + ampm;
+
+      const anim = getAnimationForCondition(hour.condition.text, hour.temp_c);
+
+      container.innerHTML += `
+        <div class="hour-card" title="Time: ${hour.time}">
+          <div class="animation-icon" style="width:40px; height:40px;">${anim}</div>
+          <p class="hourly-temp">${hour.temp_c.toFixed(1)}°C</p>
+          <p>${hourFormatted}</p>
+        </div>`;
+    });
+  }
+
+  // Draw 7-day forecast chart
+  function drawChart(forecastData) {
+    const ctx = document.getElementById('forecastChart').getContext('2d');
+
+    const labels = forecastData.forecast.forecastday.map(d => d.date);
+    const temps = forecastData.forecast.forecastday.map(d => d.day.avgtemp_c);
+
+    if (forecastChart) forecastChart.destroy();
+
+    forecastChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Avg Temp (°C)',
+          data: temps,
+          borderColor: getComputedStyle(document.body).getPropertyValue('--accent-color').trim(),
+          backgroundColor: getComputedStyle(document.body).getPropertyValue('--accent-color').trim() + '44',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 6,
+          pointHoverRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { labels: { color: getComputedStyle(document.body).getPropertyValue('--text-color') } }
+        },
+        scales: {
+          x: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-color') } },
+          y: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-color') }, beginAtZero: false }
+        }
+      }
+    });
+  }
+
+  // Update chart colors on theme toggle
+  function updateChartColors() {
+    if (!forecastChart) return;
+    forecastChart.data.datasets[0].borderColor = getComputedStyle(document.body).getPropertyValue('--accent-color').trim();
+    forecastChart.data.datasets[0].backgroundColor = getComputedStyle(document.body).getPropertyValue('--accent-color').trim() + '44';
+    forecastChart.options.plugins.legend.labels.color = getComputedStyle(document.body).getPropertyValue('--text-color');
+    forecastChart.options.scales.x.ticks.color = getComputedStyle(document.body).getPropertyValue('--text-color');
+    forecastChart.options.scales.y.ticks.color = getComputedStyle(document.body).getPropertyValue('--text-color');
+    forecastChart.update();
+  }
+
+  // Display tsunami and earthquake alerts (from external sources)
+  async function displayAlerts(apiAlerts) {
+    const alertDiv = document.getElementById('alerts');
+    alertDiv.innerHTML = ''; // Clear
+
+    // Show API alerts if any (weatherapi.com alerts)
+    if (apiAlerts && apiAlerts.alert && apiAlerts.alert.length > 0) {
+      apiAlerts.alert.forEach(alert => {
+        alertDiv.innerHTML += `<p>⚠️ <strong>${alert.headline}</strong>: ${alert.desc}</p>`;
+      });
+    }
+
+    // Fetch earthquake alerts from USGS
+    try {
+      const eqRes = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson');
+      const eqData = await eqRes.json();
+      const eqLatest = eqData.features[0];
+      if (eqLatest) {
+        const place = eqLatest.properties.place;
+        const mag = eqLatest.properties.mag;
+        alertDiv.innerHTML += `<p>🌍 Earthquake: ${place}, Magnitude: ${mag}</p>`;
+      }
+    } catch {}
+
+    // Tsunami alerts (example source)
+    try {
+      const tsunamiRes = await fetch('https://www.tsunami.gov/tsunami.json');
+      if (tsunamiRes.ok) {
+        const tsunamiData = await tsunamiRes.json();
+        if (tsunamiData.alerts && tsunamiData.alerts.length > 0) {
+          tsunamiData.alerts.forEach(alert => {
+            alertDiv.innerHTML += `<p>🌊 Tsunami Alert: ${alert.message || alert.title}</p>`;
+          });
+        }
+      }
+    } catch {}
+  }
+
+  // Returns HTML animation based on weather condition and temp
+  function getAnimationForCondition(condition, temp_c) {
+    if (!condition) return defaultCloud();
+
+    const c = condition.toLowerCase();
+
+    if (c.includes('sunny') || c.includes('clear')) return sunAnimation();
+    if (c.includes('partly cloudy') || c.includes('cloudy') || c.includes('overcast')) return cloudAnimation();
+
+    if (c.includes('rain') || c.includes('drizzle') || c.includes('shower')) return rainAnimation();
+    if (c.includes('thunderstorm')) return thunderAnimation();
+
+    if (c.includes('snow') || c.includes('sleet')) return snowAnimation();
+    if (c.includes('fog') || c.includes('mist') || c.includes('haze')) return fogAnimation();
+
+    // fallback
+    return defaultCloud();
+  }
+
+  /* Animations HTML snippets */
+  function sunAnimation() {
+    return `<div class="sun"></div>`;
+  }
+  function cloudAnimation() {
+    return `<div class="cloud"></div>`;
+  }
+  function rainAnimation() {
+    return `
+      <div class="rain">
+        <div class="drop"></div><div class="drop"></div><div class="drop"></div><div class="drop"></div>
+      </div>`;
+  }
+  function thunderAnimation() {
+    return `
+      <div class="thunderstorm">
+        <div class="lightning"></div>
+      </div>`;
+  }
+  function snowAnimation() {
+    return `
+      <div class="snow">
+        <div class="snowflake"></div><div class="snowflake"></div><div class="snowflake"></div><div class="snowflake"></div>
+      </div>`;
+  }
+  function fogAnimation() {
+    return `<div class="fog"></div>`;
+  }
+  function defaultCloud() {
+    return `<div class="cloud"></div>`;
+  }
+
+
+  // === Autocomplete for Bangladesh locations ===
+  const locationInput = document.getElementById('locationInput');
+  const autocompleteList = document.getElementById('autocomplete-list');
+
+  locationInput.addEventListener('input', function() {
+    const val = this.value.toLowerCase();
+    closeAllLists();
+    if (!val) return false;
+
+    const matches = bangladeshLocations.filter(loc => loc.toLowerCase().startsWith(val)).slice(0, 6);
+    if (matches.length === 0) return false;
+
+    const listDiv = document.createElement('div');
+    matches.forEach(match => {
+      const itemDiv = document.createElement('div');
+      itemDiv.innerHTML = `<strong>${match.substr(0, val.length)}</strong>${match.substr(val.length)}`;
+      itemDiv.addEventListener('click', () => {
+        locationInput.value = match;
+        closeAllLists();
+      });
+      listDiv.appendChild(itemDiv);
+    });
+    autocompleteList.appendChild(listDiv);
+  });
+
+  function closeAllLists() {
+    while (autocompleteList.firstChild) {
+      autocompleteList.removeChild(autocompleteList.firstChild);
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target !== locationInput) closeAllLists();
+  });
+</script>
+
+</body>
+</html>
